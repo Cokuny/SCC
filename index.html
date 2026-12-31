@@ -428,6 +428,7 @@ service cloud.firestore {
             <span class="text-slate-400">릴리스 2026.11.22</span>
           </div>
           <ul class="list-disc list-inside space-y-1 text-slate-500 pt-1">
+            <li>계정 전환·로그아웃 시 이전 계정 데이터 자동 초기화 및 계정별 분리 적용 (v2.2.0)</li>
             <li>상단 동기화 아이콘 미표시 버그 수정 및 403 오류 안내 개선 (v2.1.1)</li>
             <li>Google 통합 로그인(Firebase 유지 + Google Drive 자동 업로드·다운로드) 연동 (v2.1.0)</li>
             <li>Firebase 프로젝트(smartcarcare-39fa4) 기본 연동 완료 (v2.0.1)</li>
@@ -715,7 +716,8 @@ service cloud.firestore {
     (function () {
       'use strict';
 
-      const APP_VERSION = 'v2.1.1';
+      const APP_VERSION = 'v2.2.0';
+      const LAST_OWNER_EMAIL_KEY = 'smart_car_logbook_last_owner';
       const FB_CONFIG_KEY = 'smart_car_logbook_fb_config';
       const DEFAULT_FIREBASE_CONFIG = {
         apiKey: "AIzaSyAW1rTxgiPGmysg17O6nhOWmOwi-d5ElZQ",
@@ -1004,6 +1006,56 @@ service cloud.firestore {
         try {
           localStorage.removeItem(GDRIVE_SESSION_KEY);
         } catch (e) {}
+      }
+
+      function getLastOwnerEmail() {
+        try {
+          return (localStorage.getItem(LAST_OWNER_EMAIL_KEY) || '').trim().toLowerCase();
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function setLastOwnerEmail(email) {
+        try {
+          if (email) {
+            localStorage.setItem(LAST_OWNER_EMAIL_KEY, String(email).trim().toLowerCase());
+          } else {
+            localStorage.removeItem(LAST_OWNER_EMAIL_KEY);
+          }
+        } catch (e) {}
+      }
+
+      function resetLocalWorkspace() {
+        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        gdriveState.driveFileId = null;
+        gdriveState.driveFolderId = null;
+        gdriveState.pendingRemotePayload = null;
+        if (typeof fbState !== 'undefined') {
+          fbState.pendingRemotePayload = null;
+          fbState.conflictSource = null;
+        }
+        saveState(true);
+        renderAll();
+      }
+
+      function handleAccountSwitch(newEmail) {
+        const normalized = String(newEmail || '').trim().toLowerCase();
+        if (!normalized) return false;
+        const prev = getLastOwnerEmail();
+        if (prev && prev !== normalized) {
+          resetLocalWorkspace();
+          setLastOwnerEmail(normalized);
+          saveDriveSession();
+          showToast(
+            currentLang === 'en'
+              ? `Switched to ${newEmail}. Previous account data cleared.`
+              : `새 계정(${newEmail})으로 전환되어 이전 계정 화면 데이터를 비웠습니다.`
+          );
+          return true;
+        }
+        setLastOwnerEmail(normalized);
+        return false;
       }
 
       function scheduleTokenRefresh() {
@@ -2847,6 +2899,7 @@ service cloud.firestore {
             fbState.unsubSnapshot = null;
           }
           if (user) {
+            if (user.email) handleAccountSwitch(user.email);
             attachFirestoreListener(user);
           } else {
             fbState.lastSyncAt = null;
@@ -3023,6 +3076,7 @@ service cloud.firestore {
             gdriveState.wasLoggedIn = true;
             if (result.user && result.user.email) {
               gdriveState.userEmail = result.user.email;
+              handleAccountSwitch(result.user.email);
             }
             saveDriveSession();
             scheduleTokenRefresh();
@@ -3085,9 +3139,11 @@ service cloud.firestore {
         }
         fbState.user = null;
         clearDriveSession();
+        setLastOwnerEmail('');
+        resetLocalWorkspace();
         updateFbUI();
         updateSyncUI();
-        showToast('로그아웃되었습니다.');
+        showToast(currentLang === 'en' ? 'Signed out and cleared local screen data.' : '로그아웃되었습니다. 화면 데이터가 초기화되었습니다.');
       });
 
       // Language Toggle Handler
@@ -3100,9 +3156,10 @@ service cloud.firestore {
       async function openDriveFolderSetupModal() {
         gdriveState.syncing = false;
         updateSyncUI(currentLang === 'en' ? 'Confirm folder path' : '저장 경로 확인 중');
-        const email = await fetchGoogleUserEmail(gdriveState.accessToken);
+        const email = await fetchGoogleUserEmail(gdriveState.accessToken) || gdriveState.userEmail;
         if (email) {
           gdriveState.userEmail = email;
+          handleAccountSwitch(email);
           saveDriveSession();
         }
         const titleEl = document.getElementById('driveFolderModalTitle');
@@ -3179,8 +3236,10 @@ service cloud.firestore {
           try { window.google.accounts.oauth2.revoke(gdriveState.accessToken); } catch (e) {}
         }
         clearDriveSession();
+        setLastOwnerEmail('');
+        resetLocalWorkspace();
         updateSyncUI();
-        showToast('Google 계정 연결을 해제했습니다.');
+        showToast(currentLang === 'en' ? 'Disconnected and cleared local screen data.' : 'Google 계정 연결 해제 및 화면 데이터가 초기화되었습니다.');
       });
 
       document.getElementById('btnUseDriveData').addEventListener('click', () => {
