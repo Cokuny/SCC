@@ -53,7 +53,7 @@
           <i data-lucide="languages" class="w-3.5 h-3.5 text-sky-400"></i>
           <span id="langToggleLabel">EN</span>
         </button>
-        <button id="btnSyncHeader" class="inline-flex items-center justify-center bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 p-2 rounded-lg transition" title="Google 로그인 및 Drive 동기화" aria-label="Google 로그인">
+        <button id="btnSyncHeader" class="inline-flex items-center justify-center w-9 h-9 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 rounded-lg transition shrink-0" title="Google 로그인 및 Drive 동기화" aria-label="Google 로그인">
           <span id="headerSyncIconWrap" class="inline-flex items-center justify-center"><i id="headerSyncIcon" data-lucide="log-in" class="w-4 h-4 text-sky-400"></i></span>
         </button>
         <button id="btnOpenFuelModalTop" class="hidden sm:inline-flex items-center gap-1.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs px-3 py-2 rounded-lg transition">
@@ -428,6 +428,7 @@ service cloud.firestore {
             <span class="text-slate-400">릴리스 2026.11.22</span>
           </div>
           <ul class="list-disc list-inside space-y-1 text-slate-500 pt-1">
+            <li>상단 동기화 아이콘 미표시 버그 수정 및 403 오류 안내 개선 (v2.1.1)</li>
             <li>Google 통합 로그인(Firebase 유지 + Google Drive 자동 업로드·다운로드) 연동 (v2.1.0)</li>
             <li>Firebase 프로젝트(smartcarcare-39fa4) 기본 연동 완료 (v2.0.1)</li>
             <li>Firebase 인증(영구 로그인 유지) 및 Firestore 실시간 동기화 지원 (v2.0.0)</li>
@@ -714,7 +715,7 @@ service cloud.firestore {
     (function () {
       'use strict';
 
-      const APP_VERSION = 'v2.1.0';
+      const APP_VERSION = 'v2.1.1';
       const FB_CONFIG_KEY = 'smart_car_logbook_fb_config';
       const DEFAULT_FIREBASE_CONFIG = {
         apiKey: "AIzaSyAW1rTxgiPGmysg17O6nhOWmOwi-d5ElZQ",
@@ -1086,7 +1087,7 @@ service cloud.firestore {
         if (fbState.user) {
           if (hdrBtn) hdrBtn.title = (fbState.user.email || 'Firebase') + (fbState.syncing ? ' · 동기화 중' : ' · 실시간 동기화됨');
           if (hdrIconWrap) {
-            const iconName = fbState.syncing ? 'refresh-cw' : 'cloud-check';
+            const iconName = fbState.syncing ? 'refresh-cw' : 'cloud';
             const iconCls = fbState.syncing ? 'text-sky-400 animate-spin' : 'text-emerald-400';
             hdrIconWrap.innerHTML = `<i id="headerSyncIcon" data-lucide="${iconName}" class="w-4 h-4 ${iconCls}"></i>`;
           }
@@ -1106,7 +1107,7 @@ service cloud.firestore {
           }
           if (hdrBtn) hdrBtn.title = (gdriveState.userEmail || 'Google Drive') + (gdriveState.syncing ? ' · 동기화 중' : ' · 동기화됨');
           if (hdrIconWrap) {
-            const iconName = gdriveState.syncing ? 'refresh-cw' : (isError ? 'alert-circle' : 'cloud-check');
+            const iconName = gdriveState.syncing ? 'refresh-cw' : (isError ? 'alert-circle' : 'cloud');
             const iconCls = gdriveState.syncing ? 'text-sky-400 animate-spin' : (isError ? 'text-rose-400' : 'text-emerald-400');
             hdrIconWrap.innerHTML = `<i id="headerSyncIcon" data-lucide="${iconName}" class="w-4 h-4 ${iconCls}"></i>`;
           }
@@ -1196,7 +1197,12 @@ service cloud.firestore {
             const listRes = await fetchWithTimeout(listUrl, {
               headers: { Authorization: 'Bearer ' + token }
             }, 15000);
-            if (!listRes.ok) throw new Error('폴더 조회 실패 (' + listRes.status + ')');
+            if (!listRes.ok) {
+              if (listRes.status === 403) {
+                throw new Error('403 권한 오류: Firebase 프로젝트(smartcarcare-39fa4)에서 Google Drive API를 사용 설정해야 합니다.');
+              }
+              throw new Error('폴더 조회 실패 (' + listRes.status + ')');
+            }
             const listData = await listRes.json();
             if (listData.files && listData.files.length) {
               parentId = listData.files[0].id;
@@ -1217,7 +1223,12 @@ service cloud.firestore {
                 },
                 15000
               );
-              if (!createRes.ok) throw new Error('폴더 생성 실패 (' + createRes.status + ')');
+              if (!createRes.ok) {
+                if (createRes.status === 403) {
+                  throw new Error('403 권한 오류: Firebase 프로젝트에서 Google Drive API를 사용 설정해 주세요.');
+                }
+                throw new Error('폴더 생성 실패 (' + createRes.status + ')');
+              }
               const createdFolder = await createRes.json();
               parentId = createdFolder.id;
             }
