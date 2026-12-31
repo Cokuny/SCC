@@ -228,8 +228,77 @@
 
     <!-- Tab: Backup & Export -->
     <section id="tab-backup" class="tab-panel hidden space-y-4 animate-fade-in">
-      <!-- Google Drive Auto-Sync Card -->
+      <!-- Firebase Real-time Sync & Persistent Login Card -->
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="flame" class="w-5 h-5 text-amber-500"></i> <span data-i18n="fbSyncTitle">Firebase 실시간 동기화 · 로그인 유지</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-1" data-i18n="fbSyncDesc">Google 로그인 상태를 브라우저에 영구 유지하고, 스마트폰·PC 간 차량 및 주유·정비 기록을 실시간 자동 동기화합니다.</p>
+          </div>
+          <span id="fbSyncBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">미설정</span>
+        </div>
+
+        <details id="fbConfigDetails" class="text-[11px] text-slate-500"><summary class="cursor-pointer font-semibold text-slate-500 hover:text-slate-800">Firebase 고급 설정 (기본값 적용됨)</summary><div id="fbConfigPanel" class="mt-2 bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+          <label class="block text-xs font-semibold text-slate-700">Firebase 설정 (<code>firebaseConfig</code> JSON 붙여넣기)</label>
+          <textarea id="fbConfigInput" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full border border-slate-300 rounded-xl px-3 py-2 text-[11px] font-mono bg-white outline-none focus:ring-2 focus:ring-amber-500 resize-y"></textarea>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnSaveFbConfig" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">설정 저장 · 연결</button>
+            <button id="btnClearFbConfig" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-xs font-medium">설정 지우기</button>
+          </div>
+          <details class="text-[11px] text-slate-500 pt-1">
+            <summary class="cursor-pointer font-semibold text-amber-700 hover:underline">Firebase 무료 설정 방법 보기 (3분 소요)</summary>
+            <ol class="list-decimal list-inside space-y-1.5 mt-2 text-slate-600 leading-relaxed">
+              <li><a href="https://console.firebase.google.com/" target="_blank" rel="noopener" class="text-sky-700 underline">Firebase Console</a>에서 새 프로젝트를 무료로 생성합니다.</li>
+              <li><strong>빌드 → Authentication → 시작하기 → Google</strong> 로그인을 활성화합니다. <strong>설정 → 승인된 도메인</strong>에 <code>cokuny.github.io</code>를 추가합니다.</li>
+              <li><strong>빌드 → Firestore Database → 데이터베이스 만들기</strong>(프로덕션 모드) 후 <strong>규칙</strong> 탭에 아래 코드를 붙여넣고 게시합니다:<br />
+                <code class="block mt-1 p-2 rounded-lg bg-slate-900 text-emerald-300 font-mono text-[10px] whitespace-pre overflow-x-auto">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null &amp;&amp; request.auth.uid == userId;
+    }
+  }
+}</code>
+              </li>
+              <li><strong>프로젝트 설정 → 내 앱(&lt;/&gt; 웹)</strong>에서 표시되는 <code>firebaseConfig</code> 중괄호(<code>{ ... }</code>) 내용을 복사해 위 입력칸에 붙여넣고 <strong>설정 저장 · 연결</strong>을 누릅니다.</li>
+            </ol>
+          </details>
+        </div>
+        </details>
+
+        <div id="fbUserBox" class="hidden flex flex-wrap items-center justify-between gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-900 truncate" id="fbUserEmail">연결된 계정</div>
+            <div class="text-[11px] text-amber-800 mt-0.5" id="fbLastSyncText">실시간 동기화 활성</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="btnFbSyncNow" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-semibold">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 지금 저장
+            </button>
+            <button id="btnFbLogout" class="px-2.5 py-1.5 rounded-lg border border-amber-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium">로그아웃</button>
+          </div>
+        </div>
+
+        <div id="fbLoginBox">
+          <button id="btnFbLogin" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shadow-sm transition">
+            <i data-lucide="log-in" class="w-4 h-4 text-amber-400"></i> Google 로그인 (자동 유지 · 실시간 동기화)
+          </button>
+        </div>
+      </div>
+
+      <!-- Google Drive Backup/Sync Card (Collapsible Legacy Option) -->
+      <details class="bg-white rounded-2xl border border-slate-200 shadow-sm group">
+        <summary class="p-4 cursor-pointer list-none flex items-center justify-between gap-2 text-sm font-bold text-slate-800 hover:bg-slate-50/70 rounded-2xl transition">
+          <span class="flex items-center gap-2">
+            <i data-lucide="cloud" class="w-4 h-4 text-sky-600"></i>
+            <span data-i18n="driveSyncTitle">Google Drive 자동 동기화</span>
+            <span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">선택 백업</span>
+          </span>
+          <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180"></i>
+        </summary>
+        <div class="px-5 pb-5 pt-2 border-t border-slate-100 space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -283,7 +352,8 @@
             <i data-lucide="log-in" class="w-4 h-4"></i> Google 계정 로그인 및 자동 동기화 시작
           </button>
         </div>
-      </div>
+        </div>
+      </details>
 
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
         <div>
@@ -358,6 +428,8 @@
             <span class="text-slate-400">릴리스 2026.11.22</span>
           </div>
           <ul class="list-disc list-inside space-y-1 text-slate-500 pt-1">
+            <li>Firebase 프로젝트(smartcarcare-39fa4) 기본 연동 완료 (v2.0.1)</li>
+            <li>Firebase 인증(영구 로그인 유지) 및 Firestore 실시간 동기화 지원 (v2.0.0)</li>
             <li>Google 로그인 직후 Drive 저장 경로 설정 팝업 추가 (v1.7.5)</li>
             <li>웹앱 제목을 스마트 차계부(Smart Car Care)로 변경 (v1.6.2)</li>
             <li>재로그인 및 다른 기기 로그인 시 권한 동의 창 생략 개선 (v1.6.1)</li>
@@ -641,7 +713,17 @@
     (function () {
       'use strict';
 
-      const APP_VERSION = 'v1.7.5';
+      const APP_VERSION = 'v2.0.1';
+      const FB_CONFIG_KEY = 'smart_car_logbook_fb_config';
+      const DEFAULT_FIREBASE_CONFIG = {
+        apiKey: "AIzaSyAW1rTxgiPGmysg17O6nhOWmOwi-d5ElZQ",
+        authDomain: "smartcarcare-39fa4.firebaseapp.com",
+        projectId: "smartcarcare-39fa4",
+        storageBucket: "smartcarcare-39fa4.firebasestorage.app",
+        messagingSenderId: "257855420502",
+        appId: "1:257855420502:web:be9a1bf1430244e65323f7",
+        measurementId: "G-G01L8FJ2TB"
+      };
       const DEFAULT_GDRIVE_CLIENT_ID = '126554316010-1v3tt4ff6pjchimdlfschr7rs6or48tg.apps.googleusercontent.com';
       const LANG_STORAGE_KEY = 'smart_car_logbook_lang';
       let currentLang = loadLang();
@@ -689,6 +771,8 @@
           fuelTabDesc: '누적 주행거리와 주유량을 입력하면 직전 가득 주유 대비 연비가 자동 계산됩니다.',
           consTabTitle: '소모품 교체 주기 트래커',
           maintTabTitle: '정비 · 수리 이력',
+          fbSyncTitle: 'Firebase 실시간 동기화 · 로그인 유지',
+          fbSyncDesc: 'Google 로그인 상태를 브라우저에 영구 유지하고, 스마트폰·PC 간 차량 및 주유·정비 기록을 실시간 자동 동기화합니다.',
           driveSyncTitle: 'Google Drive 자동 동기화',
           backupTitle: '데이터 백업 및 내보내기',
           appInfoTitle: '앱 정보 및 버전',
@@ -732,6 +816,8 @@
           fuelTabDesc: 'Enter odometer and fuel volume to automatically calculate km/L between full tanks.',
           consTabTitle: 'Consumable Replacement Tracker',
           maintTabTitle: 'Service & Repair History',
+          fbSyncTitle: 'Firebase Real-time Sync & Persistent Login',
+          fbSyncDesc: 'Keeps you signed in with Google across restarts and syncs vehicles & logs in real time across devices.',
           driveSyncTitle: 'Google Drive Auto-Sync',
           backupTitle: 'Backup & Export',
           appInfoTitle: 'App Info & Version',
@@ -972,6 +1058,12 @@
         } catch (e) {
           // Storage unavailable in restricted mode; keep in-memory
         }
+        if (!skipCloudSync && fbState.user) {
+          clearTimeout(fbDebounceTimer);
+          fbDebounceTimer = setTimeout(() => {
+            pushToFirestore(true);
+          }, 500);
+        }
         if (!skipCloudSync && gdriveState.accessToken) {
           clearTimeout(syncDebounceTimer);
           syncDebounceTimer = setTimeout(() => {
@@ -989,6 +1081,17 @@
         const hdrBtn = document.getElementById('btnSyncHeader');
         const hdrIconWrap = document.getElementById('headerSyncIconWrap');
         const googleG = `<svg id="headerSyncIcon" class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.4 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10.1 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.3 0 3.2 2.6 1.2 6.6l4 3.1c.9-2.9 3.6-4.9 6.8-4.9z"/></svg>`;
+
+        if (fbState.user) {
+          if (hdrBtn) hdrBtn.title = (fbState.user.email || 'Firebase') + (fbState.syncing ? ' · 동기화 중' : ' · 실시간 동기화됨');
+          if (hdrIconWrap) {
+            const iconName = fbState.syncing ? 'refresh-cw' : 'cloud-check';
+            const iconCls = fbState.syncing ? 'text-sky-400 animate-spin' : 'text-emerald-400';
+            hdrIconWrap.innerHTML = `<i id="headerSyncIcon" data-lucide="${iconName}" class="w-4 h-4 ${iconCls}"></i>`;
+          }
+          if (window.lucide) lucide.createIcons();
+          return;
+        }
 
         if (gdriveState.accessToken) {
           if (userBox) userBox.classList.remove('hidden');
@@ -1639,7 +1742,7 @@
               </button>
             </div>
           `;
-          document.getElementById('btnBannerGoogleLogin').addEventListener('click', () => startGoogleLogin(false));
+          document.getElementById('btnBannerGoogleLogin').addEventListener('click', () => { if (fbState.config) startFirebaseGoogleLogin(); else startGoogleLogin(false); });
           document.getElementById('btnBannerAddVehicle').addEventListener('click', () => document.getElementById('btnOpenVehicleModal').click());
           return;
         }
@@ -2627,6 +2730,311 @@
         });
       });
 
+      // Firebase Auth & Firestore Real-time Sync Module
+      let fbState = {
+        config: loadFbConfig(),
+        initialized: false,
+        auth: null,
+        db: null,
+        user: null,
+        unsubSnapshot: null,
+        syncing: false,
+        lastSyncAt: null,
+        pendingRemotePayload: null,
+        conflictSource: null
+      };
+      let fbDebounceTimer = null;
+
+      function loadFbConfig() {
+        try {
+          const raw = localStorage.getItem(FB_CONFIG_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+          }
+        } catch (e) {}
+        return DEFAULT_FIREBASE_CONFIG || null;
+      }
+
+      function parseFbConfigText(text) {
+        const trimmed = String(text || '').trim();
+        if (!trimmed) return null;
+        try {
+          return JSON.parse(trimmed);
+        } catch (e) {
+          // Support pasting JS object literal from Firebase Console (e.g. apiKey: "...")
+          const match = trimmed.match(/\{[\s\S]*\}/);
+          if (!match) throw new Error('올바른 JSON 형식이 아닙니다.');
+          const normalized = match[0]
+            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+            .replace(/'/g, '"')
+            .replace(/,\s*}/g, '}');
+          return JSON.parse(normalized);
+        }
+      }
+
+      function saveFbConfigObj(cfg) {
+        fbState.config = cfg;
+        try {
+          if (cfg) localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(cfg));
+          else localStorage.removeItem(FB_CONFIG_KEY);
+        } catch (e) {}
+      }
+
+      function loadScriptOnce(srcUrl) {
+        return new Promise((resolve, reject) => {
+          if (document.querySelector(`script[src="${srcUrl}"]`)) {
+            resolve();
+            return;
+          }
+          const s = document.createElement('script');
+          s.src = srcUrl;
+          s.async = true;
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error('스크립트 로드 실패: ' + srcUrl));
+          document.head.appendChild(s);
+        });
+      }
+
+      async function ensureFirebaseReady() {
+        if (!fbState.config || !fbState.config.apiKey || !fbState.config.projectId) {
+          throw new Error('Firebase 설정이 입력되지 않았습니다.');
+        }
+        if (fbState.initialized && fbState.auth && fbState.db) return true;
+        await loadScriptOnce('https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js');
+        await loadScriptOnce('https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js');
+        await loadScriptOnce('https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js');
+
+        if (!window.firebase.apps.length) {
+          window.firebase.initializeApp(fbState.config);
+        }
+        fbState.auth = window.firebase.auth();
+        fbState.db = window.firebase.firestore();
+        try {
+          await fbState.auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL);
+        } catch (e) {}
+        fbState.initialized = true;
+
+        fbState.auth.onAuthStateChanged((user) => {
+          fbState.user = user || null;
+          if (fbState.unsubSnapshot) {
+            fbState.unsubSnapshot();
+            fbState.unsubSnapshot = null;
+          }
+          if (user) {
+            attachFirestoreListener(user);
+          } else {
+            fbState.lastSyncAt = null;
+            fbState.syncing = false;
+          }
+          updateFbUI();
+          updateSyncUI();
+        });
+        return true;
+      }
+
+      function getFbDocRef(uidStr) {
+        return fbState.db.collection('users').doc(uidStr).collection('carLogbook').doc('main');
+      }
+
+      function attachFirestoreListener(user) {
+        if (!fbState.db || !user) return;
+        let isInitial = true;
+        fbState.syncing = true;
+        updateFbUI(currentLang === 'en' ? 'Checking cloud data...' : '클라우드 데이터 확인 중...');
+
+        fbState.unsubSnapshot = getFbDocRef(user.uid).onSnapshot(
+          (snap) => {
+            if (!snap.exists) {
+              fbState.syncing = false;
+              if (isInitial) {
+                isInitial = false;
+                if (countTotalRecords(state) > 0) {
+                  pushToFirestore(true);
+                } else {
+                  updateFbUI(currentLang === 'en' ? 'Connected · Ready to sync' : '연결됨 · 새 데이터 저장 대기');
+                }
+              }
+              return;
+            }
+            const remoteData = snap.data();
+            const cleanRemote = sanitizeStateData(remoteData);
+            const localFp = JSON.stringify({ v: state.vehicles, f: state.fuelLogs, m: state.maintLogs });
+            const remoteFp = JSON.stringify({ v: cleanRemote.vehicles, f: cleanRemote.fuelLogs, m: cleanRemote.maintLogs });
+
+            if (isInitial) {
+              isInitial = false;
+              const localCount = countTotalRecords(state);
+              const remoteCount = countTotalRecords(cleanRemote);
+              if (localCount === 0 && remoteCount > 0) {
+                applyRemoteRootState(cleanRemote);
+                markFbSynced('클라우드에서 데이터를 불러왔습니다.');
+                return;
+              }
+              if (remoteCount > 0 && localFp !== remoteFp) {
+                fbState.syncing = false;
+                fbState.pendingRemotePayload = cleanRemote;
+                fbState.conflictSource = 'firebase';
+                updateFbUI(currentLang === 'en' ? 'Sync choice required' : '동기화 선택 대기 중');
+                document.getElementById('syncConflictMsg').textContent =
+                  `Firebase 클라우드의 데이터(항목 ${remoteCount}건)와 현재 기기 데이터(항목 ${localCount}건)가 다릅니다. 어떤 데이터를 적용할까요?`;
+                document.getElementById('syncConflictModal').classList.remove('hidden');
+                return;
+              }
+              markFbSynced();
+              return;
+            }
+
+            if (localFp !== remoteFp) {
+              applyRemoteRootState(cleanRemote);
+              markFbSynced('다른 기기의 변경사항이 자동 반영되었습니다.');
+            } else {
+              markFbSynced();
+            }
+          },
+          (err) => {
+            fbState.syncing = false;
+            updateFbUI((currentLang === 'en' ? 'Sync error: ' : '동기화 오류: ') + err.message, true);
+          }
+        );
+      }
+
+      function markFbSynced(toastText) {
+        const nowTime = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        fbState.lastSyncAt = nowTime;
+        fbState.syncing = false;
+        updateFbUI(`${currentLang === 'en' ? 'Last synced' : '실시간 동기화됨'}: ${nowTime}`);
+        updateSyncUI();
+        if (toastText) showToast(toastText);
+      }
+
+      async function pushToFirestore(silent) {
+        if (!fbState.db || !fbState.user) return;
+        fbState.syncing = true;
+        updateFbUI(currentLang === 'en' ? 'Saving to cloud...' : '클라우드에 저장 중...');
+        updateSyncUI();
+        try {
+          const payload = JSON.parse(JSON.stringify(state));
+          payload.updatedAt = new Date().toISOString();
+          await getFbDocRef(fbState.user.uid).set(payload);
+          markFbSynced(silent ? '' : (currentLang === 'en' ? 'Saved to Firebase.' : 'Firebase 클라우드에 저장했습니다.'));
+        } catch (err) {
+          fbState.syncing = false;
+          updateFbUI((currentLang === 'en' ? 'Save failed: ' : '저장 실패: ') + err.message, true);
+          updateSyncUI();
+          if (!silent) showToast('클라우드 저장 실패: ' + err.message);
+        }
+      }
+
+      function updateFbUI(statusText, isError) {
+        const badge = document.getElementById('fbSyncBadge');
+        const userBox = document.getElementById('fbUserBox');
+        const loginBox = document.getElementById('fbLoginBox');
+        const emailEl = document.getElementById('fbUserEmail');
+        const lastEl = document.getElementById('fbLastSyncText');
+        const cfgPanel = document.getElementById('fbConfigPanel');
+
+        if (!fbState.config) {
+          if (badge) {
+            badge.textContent = currentLang === 'en' ? 'Not Configured' : '미설정';
+            badge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600';
+          }
+          if (userBox) userBox.classList.add('hidden');
+          if (loginBox) loginBox.classList.remove('hidden');
+          if (cfgPanel) cfgPanel.classList.remove('hidden');
+          return;
+        }
+
+        if (fbState.user) {
+          if (userBox) userBox.classList.remove('hidden');
+          if (loginBox) loginBox.classList.add('hidden');
+          if (emailEl) emailEl.textContent = fbState.user.email || (currentLang === 'en' ? 'Google Connected' : 'Google 계정 연결됨');
+          if (lastEl) lastEl.textContent = statusText || (fbState.lastSyncAt ? `${currentLang === 'en' ? 'Last synced' : '실시간 동기화됨'}: ${fbState.lastSyncAt}` : '실시간 동기화 활성');
+          if (badge) {
+            badge.textContent = fbState.syncing ? (currentLang === 'en' ? 'Syncing...' : '동기화 중...') : (currentLang === 'en' ? 'Connected' : '로그인 유지 중');
+            badge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full ' +
+              (isError ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700');
+          }
+        } else {
+          if (userBox) userBox.classList.add('hidden');
+          if (loginBox) loginBox.classList.remove('hidden');
+          if (badge) {
+            badge.textContent = currentLang === 'en' ? 'Ready' : '설정 완료';
+            badge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800';
+          }
+        }
+        if (window.lucide) lucide.createIcons();
+      }
+
+      async function startFirebaseGoogleLogin() {
+        if (!fbState.config) {
+          setActiveTab('backup');
+          showToast('먼저 Firebase 설정(firebaseConfig)을 입력해 주세요.');
+          return;
+        }
+        try {
+          await ensureFirebaseReady();
+          const provider = new window.firebase.auth.GoogleAuthProvider();
+          try {
+            await fbState.auth.signInWithPopup(provider);
+          } catch (popErr) {
+            if (popErr && (popErr.code === 'auth/popup-blocked' || popErr.code === 'auth/operation-not-supported-in-this-environment')) {
+              await fbState.auth.signInWithRedirect(provider);
+            } else {
+              throw popErr;
+            }
+          }
+        } catch (err) {
+          showToast('Firebase 로그인 실패: ' + (err.message || err));
+        }
+      }
+
+      // Firebase UI Event Listeners
+      document.getElementById('btnSaveFbConfig').addEventListener('click', async () => {
+        const raw = document.getElementById('fbConfigInput').value;
+        try {
+          const parsed = parseFbConfigText(raw);
+          if (!parsed || !parsed.apiKey || !parsed.projectId) {
+            showToast('apiKey와 projectId가 포함된 설정을 붙여넣어 주세요.');
+            return;
+          }
+          saveFbConfigObj(parsed);
+          document.getElementById('fbConfigInput').value = JSON.stringify(parsed, null, 2);
+          await ensureFirebaseReady();
+          updateFbUI();
+          showToast('Firebase 설정을 저장하고 연결했습니다.');
+        } catch (err) {
+          showToast('설정 형식 오류: ' + err.message);
+        }
+      });
+
+      document.getElementById('btnClearFbConfig').addEventListener('click', () => {
+        openConfirm('Firebase 설정 초기화', '저장된 Firebase 설정을 삭제할까요? 로컬 차계부 기록은 유지됩니다.', () => {
+          if (fbState.unsubSnapshot) {
+            fbState.unsubSnapshot();
+            fbState.unsubSnapshot = null;
+          }
+          fbState.user = null;
+          saveFbConfigObj(null);
+          document.getElementById('fbConfigInput').value = '';
+          updateFbUI();
+          updateSyncUI();
+          showToast('Firebase 설정을 삭제했습니다.');
+        });
+      });
+
+      document.getElementById('btnFbLogin').addEventListener('click', startFirebaseGoogleLogin);
+      document.getElementById('btnFbSyncNow').addEventListener('click', () => pushToFirestore(false));
+      document.getElementById('btnFbLogout').addEventListener('click', async () => {
+        if (fbState.auth) {
+          try { await fbState.auth.signOut(); } catch (e) {}
+        }
+        fbState.user = null;
+        updateFbUI();
+        updateSyncUI();
+        showToast('로그아웃되었습니다.');
+      });
+
       // Language Toggle Handler
       document.getElementById('btnLangToggle').addEventListener('click', () => {
         saveLang(currentLang === 'ko' ? 'en' : 'ko');
@@ -2686,10 +3094,15 @@
 
       // Google Drive Sync Handlers
       document.getElementById('btnSyncHeader').addEventListener('click', () => {
-        if (gdriveState.accessToken) {
+        if (fbState.user) {
+          pushToFirestore(false);
+        } else if (fbState.config) {
+          startFirebaseGoogleLogin();
+        } else if (gdriveState.accessToken) {
           uploadToDrive(false);
         } else {
-          startGoogleLogin(false);
+          setActiveTab('backup');
+          showToast('Firebase 설정 또는 Google Drive 로그인을 선택해 주세요.');
         }
       });
 
@@ -2719,22 +3132,36 @@
       });
 
       document.getElementById('btnUseDriveData').addEventListener('click', () => {
-        const remote = gdriveState.pendingRemotePayload;
+        const isFb = fbState.conflictSource === 'firebase';
+        const remote = isFb ? fbState.pendingRemotePayload : gdriveState.pendingRemotePayload;
+        fbState.pendingRemotePayload = null;
+        fbState.conflictSource = null;
         gdriveState.pendingRemotePayload = null;
         closeModal('syncConflictModal');
         if (remote) {
           applyRemoteRootState(remote);
-          const nowTime = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-          gdriveState.lastSyncAt = nowTime;
-          updateSyncUI(`마지막 동기화: ${nowTime}`);
-          showToast('Google Drive 데이터로 업데이트했습니다.');
+          if (isFb) {
+            markFbSynced('Firebase 클라우드 데이터로 업데이트했습니다.');
+          } else {
+            const nowTime = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            gdriveState.lastSyncAt = nowTime;
+            updateSyncUI(`마지막 동기화: ${nowTime}`);
+            showToast('Google Drive 데이터로 업데이트했습니다.');
+          }
         }
       });
 
       document.getElementById('btnUseLocalData').addEventListener('click', () => {
+        const isFb = fbState.conflictSource === 'firebase';
+        fbState.pendingRemotePayload = null;
+        fbState.conflictSource = null;
         gdriveState.pendingRemotePayload = null;
         closeModal('syncConflictModal');
-        uploadToDrive(false);
+        if (isFb) {
+          pushToFirestore(false);
+        } else {
+          uploadToDrive(false);
+        }
       });
 
       // Register Service Worker for full Chrome PWA install
@@ -2772,6 +3199,12 @@
       })();
 
       // Initialize
+      const fbInputEl = document.getElementById('fbConfigInput');
+      if (fbInputEl && fbState.config) fbInputEl.value = JSON.stringify(fbState.config, null, 2);
+      updateFbUI();
+      if (fbState.config) {
+        ensureFirebaseReady().catch(() => {});
+      }
       const cidInput = document.getElementById('gdriveClientId');
       if (cidInput && gdriveState.clientId) cidInput.value = gdriveState.clientId;
       const folderInput = document.getElementById('gdriveFolderPath');

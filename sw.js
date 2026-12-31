@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smart-car-care-v1.7.5';
+const CACHE_NAME = 'smart-car-care-v2.0.1';
 self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
