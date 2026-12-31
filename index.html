@@ -275,7 +275,7 @@ service cloud.firestore {
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <button id="btnFbSyncNow" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-semibold">
-              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 지금 저장
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Drive 동기화
             </button>
             <button id="btnFbLogout" class="px-2.5 py-1.5 rounded-lg border border-amber-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium">로그아웃</button>
           </div>
@@ -283,7 +283,7 @@ service cloud.firestore {
 
         <div id="fbLoginBox">
           <button id="btnFbLogin" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shadow-sm transition">
-            <i data-lucide="log-in" class="w-4 h-4 text-amber-400"></i> Google 로그인 (자동 유지 · 실시간 동기화)
+            <i data-lucide="log-in" class="w-4 h-4 text-amber-400"></i> Google 로그인 · 내 드라이브 자동 동기화
           </button>
         </div>
       </div>
@@ -428,6 +428,7 @@ service cloud.firestore {
             <span class="text-slate-400">릴리스 2026.11.22</span>
           </div>
           <ul class="list-disc list-inside space-y-1 text-slate-500 pt-1">
+            <li>Google 통합 로그인(Firebase 유지 + Google Drive 자동 업로드·다운로드) 연동 (v2.1.0)</li>
             <li>Firebase 프로젝트(smartcarcare-39fa4) 기본 연동 완료 (v2.0.1)</li>
             <li>Firebase 인증(영구 로그인 유지) 및 Firestore 실시간 동기화 지원 (v2.0.0)</li>
             <li>Google 로그인 직후 Drive 저장 경로 설정 팝업 추가 (v1.7.5)</li>
@@ -713,7 +714,7 @@ service cloud.firestore {
     (function () {
       'use strict';
 
-      const APP_VERSION = 'v2.0.1';
+      const APP_VERSION = 'v2.1.0';
       const FB_CONFIG_KEY = 'smart_car_logbook_fb_config';
       const DEFAULT_FIREBASE_CONFIG = {
         apiKey: "AIzaSyAW1rTxgiPGmysg17O6nhOWmOwi-d5ElZQ",
@@ -771,8 +772,8 @@ service cloud.firestore {
           fuelTabDesc: '누적 주행거리와 주유량을 입력하면 직전 가득 주유 대비 연비가 자동 계산됩니다.',
           consTabTitle: '소모품 교체 주기 트래커',
           maintTabTitle: '정비 · 수리 이력',
-          fbSyncTitle: 'Firebase 실시간 동기화 · 로그인 유지',
-          fbSyncDesc: 'Google 로그인 상태를 브라우저에 영구 유지하고, 스마트폰·PC 간 차량 및 주유·정비 기록을 실시간 자동 동기화합니다.',
+          fbSyncTitle: 'Google 로그인 · Drive 자동 동기화',
+          fbSyncDesc: '한 번 로그인하면 계정 상태를 유지하며, 본인 Google Drive 폴더에 백업 파일을 자동으로 올리고 내려받습니다.',
           driveSyncTitle: 'Google Drive 자동 동기화',
           backupTitle: '데이터 백업 및 내보내기',
           appInfoTitle: '앱 정보 및 버전',
@@ -816,8 +817,8 @@ service cloud.firestore {
           fuelTabDesc: 'Enter odometer and fuel volume to automatically calculate km/L between full tanks.',
           consTabTitle: 'Consumable Replacement Tracker',
           maintTabTitle: 'Service & Repair History',
-          fbSyncTitle: 'Firebase Real-time Sync & Persistent Login',
-          fbSyncDesc: 'Keeps you signed in with Google across restarts and syncs vehicles & logs in real time across devices.',
+          fbSyncTitle: 'Google Sign-In & Drive Auto-Sync',
+          fbSyncDesc: 'Keeps your Google login persistent and automatically uploads/downloads your backup file in Google Drive.',
           driveSyncTitle: 'Google Drive Auto-Sync',
           backupTitle: 'Backup & Export',
           appInfoTitle: 'App Info & Version',
@@ -2815,6 +2816,19 @@ service cloud.firestore {
         } catch (e) {}
         fbState.initialized = true;
 
+        try {
+          const redir = await fbState.auth.getRedirectResult();
+          if (redir && redir.credential && redir.credential.accessToken) {
+            gdriveState.accessToken = redir.credential.accessToken;
+            gdriveState.expiresAt = Date.now() + 3500 * 1000;
+            gdriveState.wasLoggedIn = true;
+            if (redir.user && redir.user.email) gdriveState.userEmail = redir.user.email;
+            saveDriveSession();
+            scheduleTokenRefresh();
+            openDriveFolderSetupModal();
+          }
+        } catch (e) {}
+
         fbState.auth.onAuthStateChanged((user) => {
           fbState.user = user || null;
           if (fbState.unsubSnapshot) {
@@ -2892,9 +2906,13 @@ service cloud.firestore {
               markFbSynced();
             }
           },
-          (err) => {
+          () => {
             fbState.syncing = false;
-            updateFbUI((currentLang === 'en' ? 'Sync error: ' : '동기화 오류: ') + err.message, true);
+            if (gdriveState.accessToken) {
+              updateFbUI(currentLang === 'en' ? 'Google Drive auto-sync active' : 'Google Drive 자동 동기화 활성');
+            } else {
+              updateFbUI(currentLang === 'en' ? 'Signed in · Reconnect Drive to sync' : '로그인 유지 중 · Drive 연결 필요');
+            }
           }
         );
       }
@@ -2975,17 +2993,36 @@ service cloud.firestore {
         try {
           await ensureFirebaseReady();
           const provider = new window.firebase.auth.GoogleAuthProvider();
+          provider.addScope('https://www.googleapis.com/auth/drive.file');
+          provider.addScope('https://www.googleapis.com/auth/userinfo.email');
+          let result = null;
           try {
-            await fbState.auth.signInWithPopup(provider);
+            result = await fbState.auth.signInWithPopup(provider);
           } catch (popErr) {
             if (popErr && (popErr.code === 'auth/popup-blocked' || popErr.code === 'auth/operation-not-supported-in-this-environment')) {
               await fbState.auth.signInWithRedirect(provider);
+              return;
             } else {
               throw popErr;
             }
           }
+          if (result && result.credential && result.credential.accessToken) {
+            gdriveState.accessToken = result.credential.accessToken;
+            gdriveState.expiresAt = Date.now() + 3500 * 1000;
+            gdriveState.wasLoggedIn = true;
+            if (result.user && result.user.email) {
+              gdriveState.userEmail = result.user.email;
+            }
+            saveDriveSession();
+            scheduleTokenRefresh();
+            updateSyncUI();
+            openDriveFolderSetupModal();
+          } else {
+            showToast('Google 로그인 완료! Drive 동기화를 시작하려면 Drive 권한을 허용해 주세요.');
+            startGoogleLogin(false);
+          }
         } catch (err) {
-          showToast('Firebase 로그인 실패: ' + (err.message || err));
+          showToast('Google 로그인 실패: ' + (err.message || err));
         }
       }
 
@@ -3024,12 +3061,19 @@ service cloud.firestore {
       });
 
       document.getElementById('btnFbLogin').addEventListener('click', startFirebaseGoogleLogin);
-      document.getElementById('btnFbSyncNow').addEventListener('click', () => pushToFirestore(false));
+      document.getElementById('btnFbSyncNow').addEventListener('click', () => {
+        if (gdriveState.accessToken) {
+          uploadToDrive(false);
+        } else {
+          startFirebaseGoogleLogin();
+        }
+      });
       document.getElementById('btnFbLogout').addEventListener('click', async () => {
         if (fbState.auth) {
           try { await fbState.auth.signOut(); } catch (e) {}
         }
         fbState.user = null;
+        clearDriveSession();
         updateFbUI();
         updateSyncUI();
         showToast('로그아웃되었습니다.');
@@ -3094,15 +3138,12 @@ service cloud.firestore {
 
       // Google Drive Sync Handlers
       document.getElementById('btnSyncHeader').addEventListener('click', () => {
-        if (fbState.user) {
-          pushToFirestore(false);
+        if (gdriveState.accessToken) {
+          uploadToDrive(false);
         } else if (fbState.config) {
           startFirebaseGoogleLogin();
-        } else if (gdriveState.accessToken) {
-          uploadToDrive(false);
         } else {
-          setActiveTab('backup');
-          showToast('Firebase 설정 또는 Google Drive 로그인을 선택해 주세요.');
+          startGoogleLogin(false);
         }
       });
 
